@@ -156,6 +156,8 @@ func addConfigOverrideFlags(cmd *cobra.Command) {
 	// HyperFleet API
 	cmd.Flags().String("hyperfleet-api-base-url", "", "HyperFleet API base URL. Env: HYPERFLEET_API_BASE_URL")
 	cmd.Flags().String("hyperfleet-api-version", "", "HyperFleet API version. Env: HYPERFLEET_API_VERSION")
+	cmd.Flags().String("hyperfleet-api-ca-file", "",
+		"Path to PEM CA bundle for verifying the HyperFleet API TLS certificate. Env: HYPERFLEET_API_CA_FILE")
 	cmd.Flags().String("hyperfleet-api-timeout", "", "HyperFleet API timeout (e.g., 10s). Env: HYPERFLEET_API_TIMEOUT")
 
 	// Broker
@@ -262,6 +264,7 @@ func runServe(
 		cfg.Clients.HyperFleetAPI.BaseURL, cfg.Clients.HyperFleetAPI.Timeout,
 		cfg.Sentinel.Name, version, cfg.Clients.HyperFleetAPI.PageSize,
 		tokenPath, authScheme, tokenCacheTTL,
+		client.WithCAFile(cfg.Clients.HyperFleetAPI.CAFile),
 	)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to initialize HyperFleet client", "error", err)
