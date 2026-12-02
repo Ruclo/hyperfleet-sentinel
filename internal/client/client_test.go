@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -1503,19 +1504,19 @@ func TestNewHyperFleetClient_CAFile(t *testing.T) {
 
 	tests := []struct {
 		name          string
-		opts          []ClientOption
+		opts          []Option
 		wantCreateErr bool
-		wantFetchErr  bool
+		wantUntrusted bool
 	}{
-		{name: "no CA rejects the unknown server certificate", wantFetchErr: true},
-		{name: "empty CA path behaves like no CA", opts: []ClientOption{WithCAFile("")}, wantFetchErr: true},
-		{name: "valid CA is trusted", opts: []ClientOption{WithCAFile(validCA)}},
+		{name: "no CA rejects the unknown server certificate", wantUntrusted: true},
+		{name: "empty CA path behaves like no CA", opts: []Option{WithCAFile("")}, wantUntrusted: true},
+		{name: "valid CA is trusted", opts: []Option{WithCAFile(validCA)}},
 		{
 			name:          "missing CA file fails at creation",
-			opts:          []ClientOption{WithCAFile(dir + "/missing.crt")},
+			opts:          []Option{WithCAFile(dir + "/missing.crt")},
 			wantCreateErr: true,
 		},
-		{name: "invalid PEM fails at creation", opts: []ClientOption{WithCAFile(invalidCA)}, wantCreateErr: true},
+		{name: "invalid PEM fails at creation", opts: []Option{WithCAFile(invalidCA)}, wantCreateErr: true},
 	}
 
 	for _, tt := range tests {
@@ -1529,12 +1530,17 @@ func TestNewHyperFleetClient_CAFile(t *testing.T) {
 			if err != nil {
 				return
 			}
-			// Bounded so rejected-certificate cases don't sit in the retry backoff.
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			// VerifyConnectivity makes a single request without retries, so the TLS
+			// failure surfaces as the returned error.
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			_, err = c.FetchResources(ctx, "clusters", nil)
-			if (err != nil) != tt.wantFetchErr {
-				t.Fatalf("FetchResources error = %v, wantErr %v", err, tt.wantFetchErr)
+			err = c.VerifyConnectivity(ctx, "clusters")
+			var unknownAuthority x509.UnknownAuthorityError
+			if gotUntrusted := errors.As(err, &unknownAuthority); gotUntrusted != tt.wantUntrusted {
+				t.Fatalf("VerifyConnectivity error = %v, want x509.UnknownAuthorityError: %v", err, tt.wantUntrusted)
+			}
+			if !tt.wantUntrusted && err != nil {
+				t.Fatalf("VerifyConnectivity unexpected error: %v", err)
 			}
 		})
 	}

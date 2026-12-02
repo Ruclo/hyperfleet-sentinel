@@ -53,8 +53,8 @@ type HyperFleetClient struct {
 	pageSize    int32
 }
 
-// ClientOption customizes optional HyperFleetClient behavior.
-type ClientOption func(*clientOptions)
+// Option customizes optional HyperFleetClient behavior.
+type Option func(*clientOptions)
 
 type clientOptions struct {
 	caFile string
@@ -62,7 +62,7 @@ type clientOptions struct {
 
 // WithCAFile makes the client trust the PEM CA bundle at path in addition to the system pool.
 // The file is read once when the client is created. An empty path leaves the defaults untouched.
-func WithCAFile(path string) ClientOption {
+func WithCAFile(path string) Option {
 	return func(o *clientOptions) { o.caFile = path }
 }
 
@@ -77,7 +77,7 @@ func buildTransport(caFile string) (http.RoundTripper, error) {
 	}
 	pool, err := x509.SystemCertPool()
 	if err != nil {
-		pool = x509.NewCertPool()
+		return nil, fmt.Errorf("failed to load system cert pool: %w", err)
 	}
 	if !pool.AppendCertsFromPEM(pem) {
 		return nil, fmt.Errorf("failed to parse CA certificate from %q", caFile)
@@ -100,7 +100,7 @@ func buildTransport(caFile string) (http.RoundTripper, error) {
 func NewHyperFleetClient(
 	endpoint string, timeout time.Duration, sentinelName, version string, pageSize int32,
 	tokenPath, authScheme string, tokenCacheTTL time.Duration,
-	opts ...ClientOption,
+	opts ...Option,
 ) (*HyperFleetClient, error) {
 	u, err := url.ParseRequestURI(endpoint)
 	if err != nil {
