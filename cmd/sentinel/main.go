@@ -263,7 +263,7 @@ func runServe(
 	if caFile := cfg.Clients.HyperFleetAPI.CAFile; caFile != "" &&
 		!strings.HasPrefix(strings.ToLower(cfg.Clients.HyperFleetAPI.BaseURL), "https://") {
 		slog.WarnContext(ctx, "ca_file is set but base_url is not https, the CA will not be used",
-			"ca_file", caFile, "base_url", cfg.Clients.HyperFleetAPI.BaseURL)
+			"ca_file", caFile)
 	}
 	hyperfleetClient, err := client.NewHyperFleetClient(
 		cfg.Clients.HyperFleetAPI.BaseURL, cfg.Clients.HyperFleetAPI.Timeout,
